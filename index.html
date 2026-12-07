@@ -8,15 +8,17 @@
 		</script>
 	</head>
 	<body>
-		<p>This page is very WI<s style="color:grey;">P</s></p>
+		<p>This page is very WI<s style="color:grey;" onclick="alert('This index page might be updated eventually but for now the only additions will be more links added and stuff')">P</s></p>
 		<a href="./LevelSelect.html">Start</a><br>
 		<a href="./Keybind.html">Change keybinds</a><br>
 		<a id="almanac" href="">Almanac</a><br>
 		<a id="shopp" href="">Shop</a><br>
 		<a id="Zeng" href="">Zen garden</a><br>
+		<a id="Versus" href="">Versus mode</a><br>
 		<a id="Endles" href="">Endless modes</a><br>
 		<a id="Surv" href="">Survival</a><br>
 		<a id="Minig" href="">Minigames</a><br>
+		<input id="PartAcel" type="checkbox" onchange="localStorage.setItem('partAcel',PartAcel.checked)"/><label id="PartAcelLabel" for="PartAcel">Particle accelerator mode</label><br>
 		<button onclick='exportS()'>Export save data</button><br>
 		<button onclick="loadS()">Load save data</button><br>
 		<!----><button id="buttonthatdeletesallyourdatabecauseitsevil" style="height:500px;width:500px;" onclick="clearEverything()">Delete all save data</button>
@@ -28,9 +30,16 @@
 			if (LevsUnlocked.includes(14)) almanac.href = "./almanac.html"
 			if (LevsUnlocked.includes(24)) shopp.href = "./Shop.html"
 			if (LevsUnlocked.includes(44)) Zeng.href = "./ZenGarden.html"
+			if (LevsUnlocked.includes(64)) Versus.href = "./Versus.html"
 			if (LevsUnlocked.includes(74)) Endles.href = "./Endless.html"
 			if (LevsUnlocked.includes(94)) Surv.href = "./Survival.html"
+			if (!LevsUnlocked.includes(114)) {
+				PartAcel.disabled = true
+				PartAcelLabel.innerHTML = "<s>"+PartAcelLabel.innerHTML+"</s>"
+			}
 			if (shop.mini) Minig.href = "./Minigame.html"
+			
+			if (localStorage.getItem("partAcel") == "true") PartAcel.checked = true
 			
 			async function loadJSON(url,func) {
 				const request = new Request(url);
@@ -42,14 +51,15 @@
 			
 			let loadSInp
 			
+			let input = document.createElement('input');
+			input.type = 'file';
+			input.accept = ".json"
+			
 			function loadS() {
 				// Source - https://stackoverflow.com/a/40971885
 				// Posted by user4602228, modified by community. See post 'Timeline' for change history
 				// Retrieved 2026-07-17, License - CC BY-SA 4.0
 				
-				let input = document.createElement('input');
-				input.type = 'file';
-				input.accept = ".json"
 				input.click();
 				loadSInp = input
 				input.addEventListener('change', async (event) => {
