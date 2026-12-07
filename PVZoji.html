@@ -1181,11 +1181,11 @@ function detectMatches(grid_size) {
 					if (select2 >= 0 && special[selected[select2]].upgrade == 2) {
 						valid = false
 					} else if (select2 >= 0 && special[selected[select2]].water == 2) {
-						valid = (ispool && Math.abs(2.5-mouseLoc[1]) <= 0.5) || isbeach && mouseLoc[0]>=beachA[Level%10]
+						valid = (!vmode || mouseLoc[0] < 600) && (ispool && Math.abs(2.5-mouseLoc[1]) <= 0.5) || isbeach && mouseLoc[0]>=beachA[Level%10]
 					} else if (select2 >= 0 && isroof) {
-						valid = special[selected[select2]].roof ?? false
+						valid = (!vmode || mouseLoc[0] < 600) && (special[selected[select2]].roof ?? false)
 					} else if (selected[select2] >= 0) {
-						valid = !(special[selected[select2]].grave) && !(special[selected[select2]].egg) && (special[selected[select2]].water == 1 || ((!ispool || Math.abs(2.5-mouseLoc[1]) > 0.5) && (!isbeach || mouseLoc[0]<beachA[Level%10])))
+						valid = (!vmode || mouseLoc[0] < 600) && !(special[selected[select2]].grave) && !(special[selected[select2]].egg) && (special[selected[select2]].water == 1 || ((!ispool || Math.abs(2.5-mouseLoc[1]) > 0.5) && (!isbeach || mouseLoc[0]<beachA[Level%10])))
 					} else {
 						valid = true
 					}
@@ -1209,11 +1209,11 @@ function detectMatches(grid_size) {
 							
 							let valid2
 							if (ee.spec.water == 2) {
-								valid2 = (ispool && Math.abs(2.5-mouseLoc[1]) <= 0.5) || isbeach && mouseLoc[0]>=beachA[Level%10]
+								valid2 = (!vmode || mouseLoc[0] < 600) && (ispool && Math.abs(2.5-mouseLoc[1]) <= 0.5) || isbeach && mouseLoc[0]>=beachA[Level%10]
 							} else if (isroof) {
-								valid2 = ee.spec.roof ?? false
+								valid2 = (!vmode || mouseLoc[0] < 600) && (ee.spec.roof ?? false)
 							} else {
-								valid2 = !(ee.spec.grave) && !(ee.spec.frozen > 1) && (ee.spec.water || (((!ispool || Math.abs(2.5-mouseLoc[1]) > 0.5)) && (!isbeach || mouseLoc[0]<beachA[Level%10])))
+								valid2 = (!vmode || mouseLoc[0] < 600) && !(ee.spec.grave) && !(ee.spec.frozen > 1) && (ee.spec.water || (((!ispool || Math.abs(2.5-mouseLoc[1]) > 0.5)) && (!isbeach || mouseLoc[0]<beachA[Level%10])))
 								//alert(ee.spec.water)
 								if (!(ee.spec.grave) && !ee.spec.water && ((isbeach && mouseLoc[0]<beachA[Level%10]) || (ispool && Math.abs(2.5-mouseLoc[1]) < 0.5))&& Lawn.find(l => l.col==mouseLoc[0]&&l.row==mouseLoc[1]&&l.spec.under&&l.spec.above==undefined)) valid2 = true
 							}
