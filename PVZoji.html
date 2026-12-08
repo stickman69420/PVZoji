@@ -2227,7 +2227,7 @@ function detectMatches(grid_size) {
 					canvas.context.drawImage(preloadedImg[5],e.col*100,e.row*100,100,100)
 				})
 				Obstacles.forEach((e) => {
-					if (!e.Img || typeof e.Img == "object") {
+					if (!e.Img || !(e.Img instanceof HTMLImageElement)) {
 						e.Img = new Image()
 						e.Img.src = "./images/ui/"+e.img+(e.type2 ?? "")+".png"
 					}
@@ -2277,7 +2277,7 @@ function detectMatches(grid_size) {
 					}
 					if(e.health > 0) {
 						if (e.health < (e.spec.maxHealth ?? plantHealth[e.plant])) e.health += e.spec.regen ?? 0
-						if (!e.Img || typeof e.Img == "object" || e.previmg != e.img) {
+						if (!e.Img || !(e.Img instanceof HTMLImageElement) || e.previmg != e.img) {
 							let img = new Image()
 							img.src = "./images/plants/"+e.img+".png"
 							e.Img = img
@@ -2516,7 +2516,7 @@ function detectMatches(grid_size) {
 						e.imgsrc = e.img.src
 					}
 					if (e.mower && isbeach && e.x >= beachA[Level%10]*100 && !e.imgsrc.includes("aclean")) Dead.push(["Proj",e.id])
-					if (typeof e.img == "object" || !e.img) {
+					if (!(e.img instanceof HTMLImageElement) || !e.img) {
 						e.img = new Image()
 						e.img.src = e.imgsrc
 					}
@@ -2902,7 +2902,7 @@ if (e.spec.pen == undefined) {
 					if (!e.imgsrc) {
 						e.imgsrc = e.img.src
 					}
-					if (typeof e.img == "object") {
+					if (!e.img instanceof HTMLImageElement) {
 						e.img = new Image()
 						e.img.src = e.imgsrc
 					}
@@ -3270,7 +3270,9 @@ if (e.spec.pen == undefined) {
 						}
 					}
 				})
+				Debug.innerHTML = ""
 				Proj.filter(p => p.spec.sun || p.spec.money || p.spec.gift).forEach((e,eee) => {
+					Debug.insertAdjacentHTML("beforeend",e.img.complete)
 					if ((e.spec.homing || e.spec.dir) && e.img.complete) {
 						canvas.context.save()
 						canvas.context.translate(e.x/*-e.size*(e.img.width/e.img.height)/2*/,e.y/*-e.size/2*/)
@@ -3452,8 +3454,9 @@ if (e.spec.pen == undefined) {
 				}
 				nextSun += 16
 				//((MinigameA == 1 && MinigameB == 4) ? 5000 : 
-				const sunind = (!isZombie || vmode) && (((!cBelt && (Number(Level)+levelMod)%20 < 10) || (MinigameA == 1 && MinigameB == 4))) ? 6000 : Infinity
+				const sunind = !isZombie && (((!cBelt && (Number(Level)+levelMod)%20 < 10) || (MinigameA == 1 && MinigameB == 4))) ? 6000 : Infinity
 				if (nextSun > prevSun + sunind) {
+					if (vmode) window.parent.postMessage({type: 'PEER_SEND',payload: "sun"}, window.location.origin);
 					prevSun += sunind
 					if (!cBelt && (Number(Level)+levelMod)%20 < 10) {
 						Proj.push({"id":Pid,"x":Math.random()*800,"y":0,"type":1,"vx":0,"vy":1,"size":75,"img":preloadedImg[4],"spec":{"sun":true,"sky":true,"lifespan":Math.round(Math.random()*500),"Threshold":-900},"value":25})
@@ -4346,9 +4349,9 @@ if (e.spec.pen == undefined) {
 				//findUncloneable(Zombies)
 				window.parent.postMessage({type: 'PEER_SEND',payload: { type: 10, zombies: deepCopy(Zombies).map(z => {let z2 = z;if (z2.death) {z2.death.Img = null};return z2}) }}, window.location.origin);
 				//findUncloneable({type: 'PEER_SEND',payload: { type: 9, plants: Lawn }})
-				window.parent.postMessage({type: 'PEER_SEND',payload: { type: 9, plants: Lawn.map(p => ({...p,"Img":null})) }}, window.location.origin);
+				window.parent.postMessage({type: 'PEER_SEND',payload: { type: 9, plants: Lawn.map(p => ({...p,"Img":{"src":p.Img.src}})) }}, window.location.origin);
 				//findUncloneable({type: 'PEER_SEND',payload: { type: 11, proj: Proj }})
-				window.parent.postMessage({type: 'PEER_SEND',payload: { type: 11, proj: Proj.filter(p => !p.spec.sun && !p.spec.money && !p.spec.gift).map(p => ({...p,"img":null})) }}, window.location.origin);
+				window.parent.postMessage({type: 'PEER_SEND',payload: { type: 11, proj: Proj.filter(p => !p.spec.sun && !p.spec.money && !p.spec.gift).map(p => ({...p,"img":{"src":p.img.src}})) }}, window.location.origin);
 			},1000)
 			function findUncloneable(obj, path = 'root') {
 				try {

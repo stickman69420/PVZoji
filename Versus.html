@@ -21,7 +21,7 @@
 		<a id="returnn" href="./index.html">Return</a><br>
 		<input id="nameinp" placeholder="Name"/>
 		<button style="visibility: hidden" id="startb">Start</button>
-		<e id="peerid"></e><button id="cbut" onclick="copyid()" style="visibility: hidden;background-color: #00000000; border: none;"><img id="cimg" src="./images/ui/copy.png" style="height:1em;"></button>
+		<e id="peerid"></e><button id="cbut" onclick="copyid()" style="visibility: hidden;background-color: #00000000; border: none;"><img id="cimg" src="./images/ui/copy.png" style="height:1em;"></button><!--e style="position:absolute;z-index:100" id='debug'></e-->
 		<div id="choose" style="visibility: visible">
 			<button onclick="choose.style.visibility = 'hidden';hostd.style.visibility = 'visible';startb.style.visibility = 'visible';startb.onclick = () => calcReady(true,true)">Host</button>
 			<button onclick="choose.style.visibility = 'hidden';joind.style.visibility = 'visible';startb.style.visibility = 'visible';startb.onclick = () => calcReady(true,false)">Join</button>
@@ -31,24 +31,27 @@
 			<div2 style="display:flex;">
 				<input id="poz" type="checkbox" onchange="pozlab.innerHTML = (poz.checked == true) ? `You're zombies<br>Opponent's plants` : `You're plants<br>Opponent's zombies`"/><label id="pozlab" for="poz">You're plants<br>Opponent's zombies</label>
 			</div2>
+			<input id="loca" type="checkbox"/><label for="loca">Local multiplayer</label><br>
 			<select id="selareaguh">
 			</select>
 		</div>
 		<div id="joind">
 			<input id="opid" placeholder="Opponent ID"/>
 		</div>
-		<div id="game"></div>
+		<div id="game" style="position:static"></div>
 		<script src="./Definitions.js"></script>
 		<script  crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 		<script>
 			//let peer
-			//let conn
+			//let con
 			let initdata
 			let wait = 0
 			var hos//t
 			window.forbidden = []
 			let ready = 0
 			var better
+			let selectio
+			let ifrLoaded = false
 			
 			window.addEventListener('message', (event) => {
 				if (event.origin !== window.location.origin) return;
@@ -62,20 +65,25 @@
 						game.style.visibility = 'hidden'
 						joind.style.visibility = 'hidden'
 						startb.onclick = undefined
+						conn.on("data",function() {})
+						peer.destroy()
 					}
 				}
 				if (event.data?.type === 'DONE') {
+					selectio = event.data.selection
 					waited()
 					conn.send("wait")
 				}
 			});
 			
+			let queue = []
+			
 			function waited() {
 				wait++
 				//alert(wait)
 				if (wait == 2) {
-					if (initdata.poz == hos) sessionStorage.setItem("versuszomb",true)
-					ifr.src = "./PVZoji.html"
+					//if (initdata.poz == hos) sessionStorage.setItem("versuszomb",true)
+					ifr.src = "./PVZoji.html?selected="+JSON.stringify(selectio)+(initdata.poz == hos ? "&zomb=true" : "")+"&versus=true"
 					/*ifr.onload = function() {
 						if (initdata.poz == hos) ifr.contentWindow.isZombie = true
 						ifr.contentWindow.document.getElementById("seeds").innerHTML = ""
@@ -104,17 +112,23 @@
 					alert(e.line+": "+e.name+", "+e.message)
 				})
 				peer.on("open",function(id) {
-					peerid.innerHTML = id
-					cbut.style.visibility = "visible"
+					if (!GET.opid) {
+						peerid.innerHTML = id
+						cbut.style.visibility = "visible"
+					}
 					if (!host) {
-						window.conn = peer.connect(opid.value,{label: nameinp.value})
+						window.conn = peer.connect(opid.value,{label: GET.opid ? "" : nameinp.value})
 						setup(false)
+					}
+					if (host && loca.checked) {
+						const link = window.location.href+(window.location.href.includes("?") ? "&" : "?")+"opid="+id
+						document.body.insertAdjacentHTML("beforeend","<iframe id='noidneededbutjicyk' src='"+link+"' style='width:100vw;height:50vh'></iframe>")
 					}
 				})
 				peer.on("connection",function(con) {
 					if (host) {
 						window.conn = con
-						initdata = {name: nameinp.value,ban: ban.checked,poz: poz.checked,level: Math.floor((Number(selareaguh.value)+1)*10-2),score:score}
+						initdata = {name: nameinp.value,ban: ban.checked,poz: poz.checked,level: Math.floor((Number(selareaguh.value)+1)*10-2),score:score,loca:loca.checked}
 						conn.on("open",function () {
 							conn.send({type: 0,data: initdata})
 							better = true
@@ -130,76 +144,32 @@
 					cimg.src = "./images/ui/copy.png"
 				},1000)
 			}
+			
+			function queueData(data,requi) {
+				if (ifrLoaded == requi) procRecData(data)
+				else queue.push([data,requi])
+			}
+			
 			async function setup(host) {
 				try {
 					hos = host
-					nameinp.style.visibility = "hidden"
+					if (!GET.opid) nameinp.style.visibility = "hidden"
 					conn.on("data",function(data) {
 						//if (data.type != 0) alert(ifr.contentWindow.sizePerc)
-						if (data == "wait") waited()
-						if (data == "bet") better = false
-						if (data == "win") ifr.contentWindow.winfn()
+						switch (data) {
+							case ("bet"):
+							case ("wait"):
+								procRecData(data)
+								break;
+							default:
+								queueData(data,requireObj[data])
+						}
 						switch (data.type) {
 							case 0:
-								initdata = data.data
-								if (initdata.score < score) {
-									conn.send("bet")
-									better = true
-								} else better = false
+								procRecData(data)
 								break;
-							case 1:
-								//alert(wait)
-								if (initdata.poz != host && wait == 0) {
-									const el = ifr.contentWindow.document.getElementById("zombDisp")
-									el.innerHTML = ""
-									data.selection.forEach((e,ee) => {
-										el.insertAdjacentHTML("beforeend",'<button class="zomb" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/zombies/'+zombRep[e]+'.png" ></img></button>')
-									})
-								} else if (initdata.poz != host && wait < 0) window.forbidden = data.selection
-								break;
-							case 2:
-								//alert(wait)
-								if (initdata.poz == host && wait == 0) {
-									const el = ifr.contentWindow.document.getElementById("sedDisp")
-									el.innerHTML = ""
-									data.selection.forEach((e,ee) => {
-										el.insertAdjacentHTML("beforeend",'<button class="sed" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/plants/'+plants[e]+'.png" ></img></button>')
-									})
-								} else if (initdata.poz == host && wait < 0) window.forbidden = data.selection
-								break;
-							case 3:
-								ifr.contentWindow.Lawn.push(data.plant)
-								break;
-							case 4:
-								ifr.contentWindow.Zombies.push(data.zombie)
-								break;
-							case 5:
-								const plant = ifr.contentWindow.Lawn.find(l => l.id == data.plant)
-								if (plant) {
-									data.path.split("/").reduce((a,b) => a[b],plant) = data.value
-								}
-								break;
-							case 6:
-								const zom = ifr.contentWindow.Zombies.find(l => l.id == data.plant)
-								if (zom) {
-									data.path.split("/").reduce((a,b) => a[b],zom) = data.value
-								}
-								break;
-							case 7:
-								ifr.contentWindow.plantFires(ifr.contentWindow.Lawn.find(l => l.id == data.plant))
-								break;
-							case 8:
-								ifr.contentWindow.Proj.push(data.proj)
-								break;
-							case 9:
-								ifr.contentWindow.Lawn = data.plants
-								break;
-							case 10:
-								ifr.contentWindow.Zombies = data.zombies
-								break;
-							case 11:
-								ifr.contentWindow.Proj = data.proj.concat(ifr.contentWindow.Proj.filter(p => p.spec.sun || p.spec.gift || p.spec.money))
-								break;
+							default:
+								queueData(data,requirement[data.type])
 						}
 					})
 					await new Promise((resolve,reject) => {
@@ -213,11 +183,11 @@
 					sessionStorage.setItem("Level",initdata.level)
 					sessionStorage.setItem("versus",true)
 					if (initdata.ban) {
-						sessionStorage.setItem("banPhase",true)
+						//sessionStorage.setItem("banPhase",true)
 						wait-=2
 					}
 					localStorage.setItem("PreSelId",(Number(localStorage.getItem("SelId") ?? 0))+1)
-					game.innerHTML = "<iframe id='ifr' style='width:100vw;height:100vh;' src='./"+(((initdata.poz != host) != initdata.ban) ? "Seed" : "Zombie")+"Select.html'></iframe>"
+					game.innerHTML = "<iframe id='ifr' style='width:100vw;height:"+(initdata.loca && !GET.opid ? 50 : 100)+"vh;' onload='ifrLoad()' src='./"+(((initdata.poz != host) != initdata.ban) ? "Seed" : "Zombie")+"Select.html"+(initdata.ban ? "?ban=true&versus=true" : "?versus=true")+"'></iframe>"
 					/*setInterval(() => {
 						debug.innerHTML = JSON.stringify(ifr.contentWindow.Proj)
 					},16)*/
@@ -267,6 +237,137 @@
 					startMult(hots)
 					if (document.getElementById("benchalert")) benchalert.remove()
 				}
+			}
+			
+			function ifrLoad() {
+				const trueSrc = ifr.src.split("?")[0]
+				ifrLoaded = trueSrc.endsWith("Select.html") ? 1 : (trueSrc.endsWith("waiting.html") ? 2 : (trueSrc.endsWith("PVZoji.html") ? 3 : 0))
+				//alert(ifrLoaded)
+				queue.forEach((e) => {
+					if (e[1] == ifrLoaded) procRecData(e[0])
+				})
+				queue = queue.filter(e => e[1] != ifrLoaded)
+			}
+			
+			const requirement = [,1,1,3,3,3,3,3,3,3,3,3,3,3]
+			const requireObj = {win: 3, sun: 3}
+			
+			function procRecData(data) {
+				switch (data) {
+					case("wait"):
+						waited()
+						break;
+					case ("bet"):
+						better = false
+						break;
+					case ("win"):
+						ifr.contentWindow.winfn()
+						game.innerHTML = ""
+						choose.style.visibility = 'visible'
+						hostd.style.visibility = 'hidden'
+						startb.style.visibility = 'hidden'
+						game.style.visibility = 'hidden'
+						joind.style.visibility = 'hidden'
+						startb.onclick = undefined
+						conn.on("data",function() {})
+						peer.destroy()
+						break;
+					case ("sun"):
+						ifr.contentWindow.Proj.push({"id":Pid,"x":Math.random()*800,"y":0,"type":1,"vx":0,"vy":1,"size":75,"img":preloadedImg[4],"spec":{"sun":true,"sky":true,"lifespan":Math.round(Math.random()*500),"Threshold":-900},"value":25})
+						break;
+				}
+				switch (data.type) {
+					case 0:
+						initdata = data.data
+						if (initdata.score < score) {
+							conn.send("bet")
+							better = true
+						} else better = false
+						break;
+					case 1:
+						if (initdata.poz != hos && wait == 0) {
+							const el = ifr.contentWindow.document.getElementById("zombDisp")
+							el.innerHTML = ""
+							data.selection.forEach((e,ee) => {
+								el.insertAdjacentHTML("beforeend",'<button class="zomb" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/zombies/'+zombRep[e]+'.png" ></img></button>')
+							})
+						} else if (initdata.poz != hos && wait < 0) {
+							window.forbidden = data.selection
+							if (wait == -2) {
+								const el = ifr.contentWindow.document.getElementById("sedDisp")
+								el.innerHTML = ""
+								data.selection.forEach((e,ee) => {
+									el.insertAdjacentHTML("beforeend",'<button class="sed" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/plants/'+plants[e]+'.png" ></img></button>')
+								})
+							}
+						}
+						break;
+					case 2:
+						if (initdata.poz == hos && wait == 0) {
+							const el = ifr.contentWindow.document.getElementById("sedDisp")
+							el.innerHTML = ""
+							data.selection.forEach((e,ee) => {
+								el.insertAdjacentHTML("beforeend",'<button class="sed" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/plants/'+plants[e]+'.png" ></img></button>')
+							})
+						} else if (initdata.poz == hos && wait < 0) {
+							window.forbidden = data.selection
+							if (wait == -2) {
+								const el = ifr.contentWindow.document.getElementById("zombDisp")
+								el.innerHTML = ""
+								data.selection.forEach((e,ee) => {
+									el.insertAdjacentHTML("beforeend",'<button class="zomb" data-index="'+ee+'" style="left:'+ifr.contentWindow.sizePerc*98.75*(ee%8)+'px;top:'+ifr.contentWindow.sizePerc*110*Math.floor(ee/8)+'px" id="ZZ'+ee+'"><img class="seedDisp" src="./images/zombies/'+zombRep[e]+'.png" ></img></button>')
+								})
+							}
+						}
+						break;
+					case 3:
+						ifr.contentWindow.Lawn.push(data.plant)
+						break;
+					case 4:
+						ifr.contentWindow.Zombies.push(data.zombie)
+						break;
+					case 5:
+						const plant = ifr.contentWindow.Lawn.find(l => l.id == data.plant)
+						if (plant) {
+							const par = data.path.split("/").slice(0,-1).reduce((a,b) => a[b],plant)
+							if (par) par[data.path.split("/").at(-1)] = data.value
+						}
+						break;
+					case 6:
+						const zom = ifr.contentWindow.Zombies.find(l => l.id == data.plant)
+						if (zom) {
+							const par = data.path.split("/").slice(0,-1).reduce((a,b) => a[b],zom)
+							if (par) par[data.path.split("/").at(-1)] = data.value
+						}
+						break;
+					case 7:
+						ifr.contentWindow.plantFires(ifr.contentWindow.Lawn.find(l => l.id == data.plant))
+						break;
+					case 8:
+						ifr.contentWindow.Proj.push(data.proj)
+						break;
+					case 9:
+						ifr.contentWindow.Lawn = data.plants
+						break;
+					case 10:
+						ifr.contentWindow.Zombies = data.zombies
+						break;
+					case 11:
+						ifr.contentWindow.Proj = data.proj.concat(ifr.contentWindow.Proj.filter(p => p.spec.sun || p.spec.gift || p.spec.money))
+						break;
+				}
+			}
+			
+			if (GET.opid) {
+				choose.style.visibility = 'hidden';
+				opid.value = GET.opid
+				returnn.remove()
+				nameinp.remove()
+				peerid.remove()
+				cbut.remove()
+				game.style.position = "absolute"
+				game.style.top = "0px"
+				calcReady(true,false)
 			}
 		</script>
 	</body>
